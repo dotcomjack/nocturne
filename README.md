@@ -88,7 +88,7 @@ bundle, not from your shell.
 
 ## Install
 
-**[Download Nocturne 1.4.1](https://github.com/dotcomjack/nocturne/releases/latest)**,
+**[Download Nocturne 1.5.1](https://github.com/dotcomjack/nocturne/releases/latest)**,
 open the disk image, drag it to Applications.
 
 Or with Homebrew:

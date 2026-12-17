@@ -9,8 +9,8 @@ version.
 
 ### Two displays stop costing more than one
 
-1.5.0 was measured on one display. With two, the strips did work nobody could
-see, and a Mac in real use showed it in Activity Monitor.
+On a Mac with two displays, 1.5.0 did work nobody could see, and it showed up in
+Activity Monitor.
 
 - **The strips traded screens.** They were matched to displays by position in a
   dictionary, and Swift randomises dictionary order, so the two strips could
