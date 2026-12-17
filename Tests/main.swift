@@ -480,11 +480,6 @@ do {
     t.equal("inside the backstop window a release always changes the state", pollWasUseless, 0)
 }
 
-// MARK: - 9. Only the clock: the strip that stops at the clock
-//
-// Pure arithmetic on two rects, pulled out of the locator so it can be checked
-// without a window server. The numbers are the ones measured on macOS 26.6.2.
-
 // MARK: - Pull gate
 //
 // A polled nil while engaged has to survive two re-reads before it releases.
@@ -493,58 +488,81 @@ do {
 
 print("== pull gate ==")
 
+/// When a run of re-reads lands, at the gate's own pace.
+let pace = FocusPullGate.recheckDelay
+
 do {
     var gate = FocusPullGate()
-    t.equal("a first nil while engaged is doubted", gate.pulled(nil, isEngaged: true), .recheck)
-    t.equal("and so is a second", gate.pulled(nil, isEngaged: true), .recheck)
-    t.equal("the third nil in a row releases", gate.pulled(nil, isEngaged: true), .apply(nil))
+    t.equal("a first nil while engaged is doubted", gate.pulled(nil, isEngaged: true, at: 0), .recheck)
+    t.equal("and so is a second", gate.pulled(nil, isEngaged: true, at: pace), .recheck)
+    t.equal("the third nil in a row releases", gate.pulled(nil, isEngaged: true, at: pace * 2), .apply(nil))
     t.equal("and the count starts over after it", gate.unconfirmedNils, 0)
 }
 
 do {
+    // Wake, screen wake and unlock each ask, so one wake is a burst of reads.
     var gate = FocusPullGate()
-    _ = gate.pulled(nil, isEngaged: true)
-    _ = gate.pulled(nil, isEngaged: true)
-    t.equal("a real reading in between is acted on", gate.pulled(.clockOnly, isEngaged: true), .apply(.clockOnly))
+    t.equal("the first nil of a burst is doubted", gate.pulled(nil, isEngaged: true, at: 100), .recheck)
+    t.equal("the second in the same second is ignored", gate.pulled(nil, isEngaged: true, at: 100.2), .ignore)
+    t.equal("and so is the third", gate.pulled(nil, isEngaged: true, at: 100.4), .ignore)
+    t.equal("so a burst counts once", gate.unconfirmedNils, 1)
+    t.equal("the re-read it scheduled still counts", gate.pulled(nil, isEngaged: true, at: 100 + pace), .recheck)
+    t.equal("a real reading is never too soon", gate.pulled(.clockOnly, isEngaged: true, at: 100.1 + pace), .apply(.clockOnly))
+    t.equal("and a nil right after it is a fresh doubt", gate.pulled(nil, isEngaged: true, at: 100.2 + pace), .recheck)
+}
+
+do {
+    var gate = FocusPullGate()
+    _ = gate.pulled(nil, isEngaged: true, at: 0)
+    _ = gate.pulled(nil, isEngaged: true, at: pace)
+    t.equal("a real reading in between is acted on", gate.pulled(.clockOnly, isEngaged: true, at: pace * 2), .apply(.clockOnly))
     t.equal("and wipes the doubt", gate.unconfirmedNils, 0)
-    t.equal("so the next nil is doubted again from the start", gate.pulled(nil, isEngaged: true), .recheck)
+    t.equal("so the next nil is doubted again from the start", gate.pulled(nil, isEngaged: true, at: pace * 3), .recheck)
 }
 
 do {
     var gate = FocusPullGate()
-    t.equal("nil while not engaged has nothing to protect, so it applies", gate.pulled(nil, isEngaged: false), .apply(nil))
-    t.equal("a mode while not engaged applies at once", gate.pulled(.blind, isEngaged: false), .apply(.blind))
+    t.equal("nil while not engaged has nothing to protect, so it applies", gate.pulled(nil, isEngaged: false, at: 0), .apply(nil))
+    t.equal("a mode while not engaged applies at once", gate.pulled(.blind, isEngaged: false, at: 0), .apply(.blind))
 }
 
 do {
     var gate = FocusPullGate()
-    _ = gate.pulled(nil, isEngaged: true)
+    _ = gate.pulled(nil, isEngaged: true, at: 0)
     gate.pushed()
     t.equal("a push clears any doubt", gate.unconfirmedNils, 0)
 }
 
 do {
-    // Whatever the interleaving, a release from the poll only ever follows
-    // three nil reads in a row while engaged.
+    // Whatever the interleaving and timing, a release from the poll only ever
+    // follows an unbroken run of nils, at least two spacings long.
     var gate = FocusPullGate()
-    var streak = 0
+    var now: TimeInterval = 0
+    var runStart: TimeInterval?
     var early = 0
     var releases = 0
-    let modes: [ClockMode?] = [nil, nil, nil, .clockOnly, .blind, .off]
+    let modes: [ClockMode?] = [nil, nil, nil, nil, nil, nil, .clockOnly]
     for _ in 0..<50_000 {
-        let engaged = Bool.random()
-        if Int.random(in: 0..<10) == 0 { gate.pushed(); streak = 0; continue }
+        now += Double.random(in: 0...12)
+        if Int.random(in: 0..<20) == 0 { gate.pushed(); runStart = nil; continue }
+        let engaged = Int.random(in: 0..<10) > 0
         let mode = modes.randomElement()!
-        streak = (mode == nil && engaged) ? streak + 1 : 0
-        if case .apply(nil) = gate.pulled(mode, isEngaged: engaged), engaged {
+        if mode == nil && engaged { runStart = runStart ?? now } else { runStart = nil }
+        if case .apply(nil) = gate.pulled(mode, isEngaged: engaged, at: now), engaged {
             releases += 1
-            if streak < FocusPullGate.confirmations + 1 { early += 1 }
-            streak = 0
+            let needed = FocusPullGate.minimumSpacing * Double(FocusPullGate.confirmations)
+            if now - (runStart ?? now) < needed { early += 1 }
+            runStart = nil
         }
     }
     t.check("the fuzz released at all", releases > 100, "only \(releases)")
-    t.equal("50,000 random reads never release on fewer than three nils", early, 0)
+    t.equal("50,000 random reads never release on a short run of nils", early, 0)
 }
+
+// MARK: - 9. Only the clock: the strip that stops at the clock
+//
+// Pure arithmetic on two rects, pulled out of the locator so it can be checked
+// without a window server. The numbers are the ones measured on macOS 26.6.2.
 
 print("== geometry ==")
 

@@ -502,13 +502,16 @@ final class NocturneController: ObservableObject {
 
     /// A reading the poll asked for. Gated, see `FocusPullGate`.
     func focusFilterPulled(_ newMode: ClockMode?) {
-        focusRecheck?.cancel()
-        focusRecheck = nil
-
-        switch focusPullGate.pulled(newMode, isEngaged: focusEngagement.isEngaged) {
+        switch focusPullGate.pulled(newMode, isEngaged: focusEngagement.isEngaged,
+                                    at: ProcessInfo.processInfo.systemUptime) {
+        case .ignore:
+            break
         case .apply(let mode):
+            focusRecheck?.cancel()
+            focusRecheck = nil
             focusFilterChanged(to: mode)
         case .recheck:
+            focusRecheck?.cancel()
             focusLog.info("Focus read none while engaged, re-reading (\(self.focusPullGate.unconfirmedNils, privacy: .public) of \(FocusPullGate.confirmations, privacy: .public))")
             let work = DispatchWorkItem { FocusFilterBridge.refresh() }
             focusRecheck = work

@@ -29,19 +29,6 @@ enum MenuBarCoverage: Equatable, Sendable {
 /// expensive to eyeball on a live bar.
 enum MenuBarGeometry {
 
-    /// The part of `bar` to cover so that `clock` stays readable.
-    ///
-    /// Runs from the bar's left edge to the clock's left edge. Nothing is
-    /// returned for the right of the clock, and that is deliberate rather than
-    /// lazy: measured on macOS 26.6.2, the clock's window runs to the screen
-    /// edge on both a notched MacBook (x=1588, 142pt wide on a 1728pt screen,
-    /// so it actually overhangs by 2pt) and an external display (flush). A
-    /// second strip there would be a dark sliver beside the clock with nothing
-    /// under it, which reads as a bug.
-    ///
-    /// Returns nil when there is nothing to cover, or when `clock` is not in
-    /// `bar` at all. The locator buckets items by screen before calling this,
-    /// so the second case is a guard against a stale rect, not a normal path.
     /// Per-screen buckets in screen order, never dictionary order.
     ///
     /// `OverlayController.sync()` pairs its existing windows with this pass's
@@ -59,6 +46,19 @@ enum MenuBarGeometry {
             .map { (index: $0.key, value: $0.value) }
     }
 
+    /// The part of `bar` to cover so that `clock` stays readable.
+    ///
+    /// Runs from the bar's left edge to the clock's left edge. Nothing is
+    /// returned for the right of the clock, and that is deliberate rather than
+    /// lazy: measured on macOS 26.6.2, the clock's window runs to the screen
+    /// edge on both a notched MacBook (x=1588, 142pt wide on a 1728pt screen,
+    /// so it actually overhangs by 2pt) and an external display (flush). A
+    /// second strip there would be a dark sliver beside the clock with nothing
+    /// under it, which reads as a bug.
+    ///
+    /// Returns nil when there is nothing to cover, or when `clock` is not in
+    /// `bar` at all. The locator buckets items by screen before calling this,
+    /// so the second case is a guard against a stale rect, not a normal path.
     static func barExcludingClock(bar: CGRect, clock: CGRect) -> CGRect? {
         guard !bar.isEmpty, !clock.isEmpty else { return nil }
 

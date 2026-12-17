@@ -148,7 +148,11 @@ struct FocusEngagement: Equatable {
 /// uncovered until something else happened to re-read: 11 minutes, once.
 ///
 /// So while engaged, a polled nil is read again `confirmations` times before it
-/// counts. Any non-nil read in between cancels it. The push path, macOS calling
+/// counts. Any non-nil read in between cancels it. The reads have to be spread
+/// out to mean anything: wake, screen wake and unlock each ask, so one wake can
+/// bring three answers in the same second, all wrong for the same reason. A nil
+/// that arrives sooner than `minimumSpacing` after the last counted one is
+/// ignored. The push path, macOS calling
 /// `perform()` as a Focus ends, is not gated: that is the system telling us,
 /// not us asking, and it still releases at once.
 struct FocusPullGate: Equatable {
@@ -161,20 +165,31 @@ struct FocusPullGate: Equatable {
     /// still lets go within about 20s.
     static let recheckDelay: TimeInterval = 10
 
+    /// A nil closer than this to the last counted one is the same evidence
+    /// twice. A second under `recheckDelay`, so a re-read always counts.
+    static let minimumSpacing: TimeInterval = recheckDelay - 1
+
     enum Decision: Equatable {
         /// Act on this reading now.
         case apply(ClockMode?)
         /// Read again after `recheckDelay` before acting.
         case recheck
+        /// Too close to the last nil to count. The re-read it scheduled is
+        /// still coming, so do nothing.
+        case ignore
     }
 
     private(set) var unconfirmedNils = 0
+    private var lastCounted: TimeInterval = 0
 
-    mutating func pulled(_ mode: ClockMode?, isEngaged: Bool) -> Decision {
+    /// `now` is any monotonic clock in seconds.
+    mutating func pulled(_ mode: ClockMode?, isEngaged: Bool, at now: TimeInterval) -> Decision {
         guard mode == nil, isEngaged else {
             unconfirmedNils = 0
             return .apply(mode)
         }
+        if unconfirmedNils > 0, now - lastCounted < Self.minimumSpacing { return .ignore }
+        lastCounted = now
         unconfirmedNils += 1
         guard unconfirmedNils > Self.confirmations else { return .recheck }
         unconfirmedNils = 0
