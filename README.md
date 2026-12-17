@@ -29,7 +29,7 @@ back exactly as it was.
 macOS 14 or later. No permissions. No private APIs. No account. And nothing to
 notice in Activity Monitor: 0.04% CPU and about one wakeup a second at rest,
 nothing at all while your displays sleep. Measured, see
-[1.5.0](CHANGELOG.md#150). Around 3,800 lines of Swift, of which roughly a
+[1.5.0](CHANGELOG.md#150). Around 4,100 lines of Swift, of which roughly a
 third is the comments explaining what was measured and why.
 
 ---

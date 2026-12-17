@@ -5,6 +5,44 @@ Every release is on the [releases page](https://github.com/dotcomjack/nocturne/r
 with its full notes and a signed, notarized download. This file is the short
 version.
 
+## 1.5.1
+
+### Two displays stop costing more than one
+
+1.5.0 was measured on one display. With two, the strips did work nobody could
+see, and a Mac in real use showed it in Activity Monitor.
+
+- **The strips traded screens.** They were matched to displays by position in a
+  dictionary, and Swift randomises dictionary order, so the two strips could
+  swap displays on every 2s tick. They are now matched in screen order.
+- **macOS was animating them.** Every swipe in or out of a full-screen Space
+  faded and scaled each strip, frame by frame, inside this process. In a stack
+  profile of 1.5.0 that was 126 of 629 busy samples. It is switched off.
+
+The notarized 1.5.1 in normal use, two displays, Only the clock, Hover to show
+on, a Focus running: 0.105% CPU over 5 minutes. With the menu bar showing, the
+icon's Occasionally shimmer still costs more than that, about 0.47% on the same
+Mac, measured on a build just before this one. Set it to Off in Settings if you
+want the number lower.
+
+### Follow Focus survives a wrong answer
+
+Right after the app is replaced, macOS can briefly answer "no Focus" while one
+is still on. Nocturne believed the first such answer, let go, and the menu bar
+came back in the middle of the Focus. Now it asks twice more, about 10 seconds
+apart, and lets go only if all three agree. Reads that arrive together, as they
+do when a Mac wakes, count as one.
+
+When macOS tells Nocturne a Focus has ended, it still lets go at once. If a
+Focus ends and macOS never says so, for example while the Mac is asleep,
+letting go takes about 20 seconds longer than before.
+
+### Tests
+
+127 checks, up from 106. The new ones were validated by mutation: remove the
+screen ordering, the second opinion or the spacing between reads, and they
+fail.
+
 ## 1.5.0
 
 ### Lighter, measurably
