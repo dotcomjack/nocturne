@@ -63,7 +63,6 @@ struct SettingsView: View {
                             .transition(.opacity.combined(with: .move(edge: .top)))
                     }
                     focusSection
-                    iconSection
                     clockOptionsSection
                     generalSection
                 }
@@ -221,33 +220,6 @@ struct SettingsView: View {
     private func openFocusSettings() {
         guard let url = URL(string: "x-apple.systempreferences:com.apple.Focus-Settings.extension") else { return }
         NSWorkspace.shared.open(url)
-    }
-
-    // MARK: - Menu bar icon
-
-    private var iconSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            SectionLabel("Menu bar icon", accent: labelAccent)
-
-            VStack(spacing: 0) {
-                Row {
-                    Text("Shimmer")
-                    Spacer(minLength: 0)
-                    Picker("", selection: $controller.shimmerCadence) {
-                        ForEach(ShimmerCadence.allCases) { cadence in
-                            Text(cadence.title).tag(cadence)
-                        }
-                    }
-                    .labelsHidden()
-                    .frame(width: 168)
-                }
-            }
-            .tint(accent)
-            .background(RoundedRectangle(cornerRadius: 6).fill(Color.primary.opacity(0.04)))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color.primary.opacity(0.09)))
-
-            Note(controller.shimmerCadence.detail)
-        }
     }
 
     // MARK: - Clock options

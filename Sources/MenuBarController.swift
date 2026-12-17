@@ -13,11 +13,6 @@ final class MenuBarController: NSObject {
     private let statusItem: NSStatusItem
     private let controller = NocturneController.shared
     private let menu = NSMenu()
-    private var shimmer: ShimmerAnimator?
-
-    /// The resting glyph, kept so a sweep can put it back afterwards.
-    private var restingImage: NSImage?
-    private var currentSymbol: String?
 
     override init() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -28,46 +23,6 @@ final class MenuBarController: NSObject {
         statusItem.button?.toolTip = "Nocturne"
 
         refreshIcon()
-
-        shimmer = ShimmerAnimator(
-            currentSymbol: { [weak self] in self?.currentSymbol },
-            // Draw from the exact image on screen, so a frame can never differ
-            // in size from the resting glyph and resize the status item.
-            restingImage: { [weak self] in self?.restingImage },
-            isDark: { [weak self] in
-                let appearance = self?.statusItem.button?.effectiveAppearance ?? NSApp.effectiveAppearance
-                return appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            },
-            isVisible: { [weak self] in
-                self?.controller.overlay.coversStatusItem == false
-            },
-            apply: { [weak self] image in
-                guard let self else { return }
-                self.statusItem.button?.image = image ?? self.restingImage
-            })
-        shimmer?.setCadence(controller.shimmerCadence)
-
-        // The band colour is baked into the frames, so they have to be rebuilt
-        // when light and dark flip.
-        DistributedNotificationCenter.default.addObserver(
-            self,
-            selector: #selector(appearanceChanged),
-            name: Notification.Name("AppleInterfaceThemeChangedNotification"),
-            object: nil)
-    }
-
-    @objc private func appearanceChanged() {
-        DispatchQueue.main.async { [weak self] in
-            self?.shimmer?.invalidate()
-            self?.refreshIcon()
-        }
-    }
-
-    /// Preview a sweep immediately, so changing the setting shows what it does.
-    func previewShimmer() { shimmer?.sweep() }
-
-    func applyShimmerCadence(_ cadence: ShimmerCadence) {
-        shimmer?.setCadence(cadence)
     }
 
     /// Where our own icon currently sits, in Cocoa screen coordinates.
@@ -95,14 +50,6 @@ final class MenuBarController: NSObject {
 
         button.image = image
         button.toolTip = "Nocturne, \(mode.title)"
-
-        // Remember the resting state so a sweep has something to return to,
-        // and drop the shimmer's cached frames if the glyph changed.
-        restingImage = image
-        if currentSymbol != mode.symbolName {
-            currentSymbol = mode.symbolName
-            shimmer?.invalidate()
-        }
     }
 
     // MARK: - Menu

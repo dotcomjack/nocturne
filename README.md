@@ -253,8 +253,7 @@ one flip of a switch does the work twice.
 
 Settings also exposes the same switches as System Settings under Menu Bar and
 Clock Options, so you can drop just the date, just the day, or just AM/PM without
-touching a mode. The menu bar icon can shimmer on a timer, off by choice, with a
-700ms sweep top to bottom. Those are real, and each one is measured:
+touching a mode. Those are real, and each one is measured:
 
 Each row below **adds to the one above it**, it is a ladder rather than four
 independent settings:

@@ -3,8 +3,8 @@ import AppKit
 
 /// Whether anyone can currently see a screen.
 ///
-/// Everything Nocturne does on a schedule, the placement tick, the hover
-/// monitor and the icon shimmer, exists for a pair of eyes. With the displays
+/// Everything Nocturne does on a schedule, the placement tick and the hover
+/// monitor, exists for a pair of eyes. With the displays
 /// asleep or the session switched away there are none, and the work is pure
 /// cost. That state is also where the hours are: a Mac on a charger with its
 /// displays asleep is still an awake Mac, so its timers keep firing all night

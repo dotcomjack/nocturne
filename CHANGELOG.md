@@ -5,6 +5,18 @@ Every release is on the [releases page](https://github.com/dotcomjack/nocturne/r
 with its full notes and a signed, notarized download. This file is the short
 version.
 
+## 1.5.2
+
+### The shimmer is gone
+
+The menu bar icon no longer sweeps on a timer, and the setting for it is gone
+from Settings. It was decoration, and while the bar was showing it was the
+largest thing Nocturne spent CPU on: about 0.47% on a Mac in normal use with
+Occasionally, measured on 1.5.1, against 0.105% for everything else Nocturne
+does. Each sweep redrew the icon 24 times, and every redraw is copied into
+Control Center, so it cost another process as well as this one. The icon is
+now a still glyph, the same one it rested on between sweeps.
+
 ## 1.5.1
 
 ### Two displays stop costing more than one
