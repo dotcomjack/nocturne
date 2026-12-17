@@ -39,14 +39,15 @@ if [ ! -x "$APP/Contents/MacOS/Nocturne" ]; then
   exit 1
 fi
 
-# Sign with the release identity when this Mac has it.
+# Sign with the release identity when this Mac has it, so a local build
+# matches what ships (hardened runtime, Team ID PPL4MU9B6A).
 #
-# macOS ties a configured Focus filter to the app's signing identity. An
-# ad-hoc build installed over the Developer ID one launches with no filter at
-# all, so Follow Focus silently stops working until the filter is set up again.
-# Measured 2026-12-17: the ad-hoc build read FocusFilterMode(nil) with Do Not
-# Disturb on, and the same build re-signed with the Developer ID read the
-# configured mode at once.
+# Observed 2026-12-17, cause NOT PROVEN: right after a build replaced the
+# installed copy, the Focus filter read FocusFilterMode(nil) with Do Not
+# Disturb on, and Follow Focus switched the mode off. It happened to both an
+# ad-hoc and a Developer ID build, each time within about 90s of the bundle
+# being replaced, while linkd re-indexed the app ("action NocturneFocusFilter
+# is missing"). A relaunch once linkd had settled read the mode correctly.
 IDENTITY="${SIGN_IDENTITY:-Developer ID Application}"
 if security find-identity -v -p codesigning | grep -q "$IDENTITY"; then
   echo "==> Signing with $IDENTITY"
@@ -66,14 +67,9 @@ rm -rf /Applications/Nocturne.app
 cp -R "$APP" /Applications/Nocturne.app
 
 # Leave exactly one Nocturne registered with LaunchServices, the installed one.
-#
-# xcodebuild registers every product it builds, so each build leaves a second
-# com.dcj.nocturne behind in build/. The App Intents registry (linkd) then
-# resolves the bundle id to whichever copy it likes, and when that copy is not
-# the one running it reports the Focus filter as missing: macOS answers "no
-# filter" while the Focus is on, and Follow Focus turns the mode off. Measured
-# 2026-12-17: linkd logged "Bundle com.dcj.nocturne exists, action
-# NocturneFocusFilter is missing" with four stale registrations present.
+# xcodebuild registers every product it builds, so each build otherwise leaves
+# another com.dcj.nocturne behind in build/ (four were registered on
+# 2026-12-17). Housekeeping: it did not by itself stop the nil read above.
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 "$LSREGISTER" -u "$PWD/$APP" 2>/dev/null || true
 "$LSREGISTER" -f -R -trusted /Applications/Nocturne.app
