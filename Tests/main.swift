@@ -552,4 +552,26 @@ do {
     t.equal("20,000 random layouts never leave the bar", escaped, 0)
 }
 
+do {
+    // Pairing strips to bars by position only works if the bars come back in
+    // the same order every pass. The locator rebuilds its per-screen buckets
+    // from scratch each tick, and a fresh Dictionary does not promise to
+    // iterate in the order of the last one. 1.5.0 iterated the dictionary
+    // directly, and on two displays the strips swapped screens every 2s.
+    var rawOrders = Set<[Int]>()
+    var badPasses = 0
+    for pass in 0..<2_000 {
+        let screens = pass % 2 == 0 ? [0, 1] : [0, 1, 2, 3]
+        var byScreen: [Int: [CGRect]] = [:]
+        for index in screens.shuffled() {
+            byScreen[index, default: []].append(CGRect(x: index * 2000, y: 0, width: 40, height: 33))
+        }
+        rawOrders.insert(byScreen.map(\.key))
+        if MenuBarGeometry.inScreenOrder(byScreen).map(\.index) != screens { badPasses += 1 }
+    }
+    t.check("fresh buckets really do iterate in more than one order", rawOrders.count > 2,
+            "only \(rawOrders.count) orders seen, so this check proves nothing")
+    t.equal("2,000 fresh passes all come back in screen order", badPasses, 0)
+}
+
 t.finish()

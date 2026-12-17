@@ -42,6 +42,23 @@ enum MenuBarGeometry {
     /// Returns nil when there is nothing to cover, or when `clock` is not in
     /// `bar` at all. The locator buckets items by screen before calling this,
     /// so the second case is a guard against a stale rect, not a normal path.
+    /// Per-screen buckets in screen order, never dictionary order.
+    ///
+    /// `OverlayController.sync()` pairs its existing windows with this pass's
+    /// rects by position. Swift randomises dictionary iteration, and the bucket
+    /// dictionary is rebuilt from scratch every tick, so on two displays the
+    /// rects came back in a different order from one pass to the next. Every
+    /// time they did, each strip was moved to the other screen. Measured on
+    /// 1.5.0 with two displays: the two strips traded screens on every 2s tick,
+    /// a pair of cross-display `setFrame` calls doing nothing anyone could see.
+    /// One display has one bucket, which is why the 1.5.0 measurement never
+    /// showed it.
+    static func inScreenOrder<Value>(_ byScreen: [Int: Value]) -> [(index: Int, value: Value)] {
+        byScreen
+            .sorted { $0.key < $1.key }
+            .map { (index: $0.key, value: $0.value) }
+    }
+
     static func barExcludingClock(bar: CGRect, clock: CGRect) -> CGRect? {
         guard !bar.isEmpty, !clock.isEmpty else { return nil }
 

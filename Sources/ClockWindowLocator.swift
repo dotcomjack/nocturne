@@ -110,8 +110,8 @@ enum ClockWindowLocator {
         /// Clock rects in Cocoa screen coordinates, one per menu bar, ready to
         /// hand to `NSWindow`.
         func clockRects() -> [CGRect] {
-            itemsByScreen.values
-                .compactMap { $0.max(by: { $0.maxX < $1.maxX }) }
+            MenuBarGeometry.inScreenOrder(itemsByScreen)
+                .compactMap { $0.value.max(by: { $0.maxX < $1.maxX }) }
                 .map { cocoaRect(fromQuartz: $0, screens: screens) }
         }
 
@@ -130,7 +130,7 @@ enum ClockWindowLocator {
         /// not drawing items into a screen's bar, that bar is hidden, and there
         /// is nothing there to cover.
         func menuBarRects() -> [CGRect] {
-            itemsByScreen.compactMap { index, itemRects in
+            MenuBarGeometry.inScreenOrder(itemsByScreen).compactMap { index, itemRects in
                 guard index < screens.count else { return nil }
                 return barRect(for: screens[index], items: itemRects)
             }
@@ -144,7 +144,7 @@ enum ClockWindowLocator {
         /// never disagree about where it is. The arithmetic lives in
         /// `MenuBarGeometry` where it can be tested without a window server.
         func menuBarRectsExcludingClock() -> [CGRect] {
-            itemsByScreen.compactMap { index, itemRects in
+            MenuBarGeometry.inScreenOrder(itemsByScreen).compactMap { index, itemRects in
                 guard index < screens.count,
                       let clock = itemRects.max(by: { $0.maxX < $1.maxX })
                 else { return nil }

@@ -135,6 +135,20 @@ final class OverlayController {
         return (value as? NSNumber)?.boolValue ?? false
     }
 
+    // MARK: - No animation
+    //
+    // Every strip and the beacon set `animationBehavior = .none`. Left at the
+    // default, AppKit animates a borderless window's order in and order out
+    // itself: a 0.2s fade and scale driven by a display link in THIS process,
+    // one frame per display refresh, for every window. Swiping into a full
+    // screen Space hides the bar, so `sync()` tears the strips down, and coming
+    // back builds them again, which made each swipe two of those animations
+    // times three windows. Measured on 1.5.0 with two displays while in use:
+    // 126 of 629 busy stack samples were `_NSWindowTransformAnimation`, and the
+    // window list showed the strips fading (alpha 0.34, 0.05, 0.006) and
+    // shrinking (1564pt to 1534pt) on the way out and growing on the way in.
+    // A strip that appears or vanishes with the bar has nothing to animate.
+
     private static func collectionBehavior(joiningFullScreen joins: Bool) -> NSWindow.CollectionBehavior {
         var behavior: NSWindow.CollectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle]
         behavior.insert(joins ? .fullScreenAuxiliary : .fullScreenNone)
@@ -555,6 +569,7 @@ final class OverlayController {
         window.backgroundColor = .clear
         window.isReleasedWhenClosed = false
         window.collectionBehavior = Self.collectionBehavior(joiningFullScreen: joinsFullScreenSpaces)
+        window.animationBehavior = .none   // see MARK: No animation
 
         let view = NSImageView()
         view.imageScaling = .scaleProportionallyDown
@@ -619,6 +634,7 @@ final class OverlayController {
         window.backgroundColor = .clear
         window.isReleasedWhenClosed = false
         window.collectionBehavior = Self.collectionBehavior(joiningFullScreen: joinsFullScreenSpaces)
+        window.animationBehavior = .none   // see MARK: No animation
         window.alphaValue = peekAlpha(for: frame)   // see makeBeaconWindow
         window.contentView = makeContentView()
         window.setFrame(frame, display: false)
