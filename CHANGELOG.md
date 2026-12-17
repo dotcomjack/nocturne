@@ -31,7 +31,10 @@ Right after the app is replaced, macOS can briefly answer "no Focus" while one
 is still on. Nocturne believed the first such answer, let go, and the menu bar
 came back in the middle of the Focus. Now it asks twice more, about 10 seconds
 apart, and lets go only if all three agree. Reads that arrive together, as they
-do when a Mac wakes, count as one.
+do when a Mac wakes, count as one. If it does let go that way, it looks again a
+minute later and three minutes later, so a wrong answer that outlasts all three
+reads is undone within a minute instead of at the next wake. The same doubt
+protects the bar you brought back with Restore in the middle of a Focus.
 
 When macOS tells Nocturne a Focus has ended, it still lets go at once. If a
 Focus ends and macOS never says so, for example while the Mac is asleep,
@@ -39,9 +42,9 @@ letting go takes about 20 seconds longer than before.
 
 ### Tests
 
-127 checks, up from 106. The new ones were validated by mutation: remove the
-screen ordering, the second opinion or the spacing between reads, and they
-fail.
+129 checks, up from 106. The new ones were validated by mutation: remove the
+screen ordering, the second opinion, the spacing between reads or the later
+look, and they fail.
 
 ## 1.5.0
 

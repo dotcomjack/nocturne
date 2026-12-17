@@ -111,6 +111,7 @@ final class NocturneController: ObservableObject {
     /// Doubts a polled "no Focus" while engaged. See `FocusPullGate`.
     private var focusPullGate = FocusPullGate()
     private var focusRecheck: DispatchWorkItem?
+    private var focusAfterRelease: [DispatchWorkItem] = []
 
     /// How often the menu bar icon sweeps. See `ShimmerCadence`.
     @AppStorage("shimmerCadence") var shimmerCadence: ShimmerCadence = .occasionally {
@@ -502,14 +503,21 @@ final class NocturneController: ObservableObject {
 
     /// A reading the poll asked for. Gated, see `FocusPullGate`.
     func focusFilterPulled(_ newMode: ClockMode?) {
-        switch focusPullGate.pulled(newMode, isEngaged: focusEngagement.isEngaged,
+        switch focusPullGate.pulled(newMode, isHeld: focusEngagement.needsBackstop,
                                     at: ProcessInfo.processInfo.systemUptime) {
         case .ignore:
             break
         case .apply(let mode):
             focusRecheck?.cancel()
             focusRecheck = nil
+            if mode != nil { cancelAfterReleaseChecks() }
             focusFilterChanged(to: mode)
+        case .release:
+            focusRecheck?.cancel()
+            focusRecheck = nil
+            focusLog.info("Focus read none three times, releasing and reading again later")
+            focusFilterChanged(to: nil)
+            scheduleAfterReleaseChecks()
         case .recheck:
             focusRecheck?.cancel()
             focusLog.info("Focus read none while engaged, re-reading (\(self.focusPullGate.unconfirmedNils, privacy: .public) of \(FocusPullGate.confirmations, privacy: .public))")
@@ -524,7 +532,23 @@ final class NocturneController: ObservableObject {
         focusRecheck?.cancel()
         focusRecheck = nil
         focusPullGate.pushed()
+        cancelAfterReleaseChecks()
         focusFilterChanged(to: newMode)
+    }
+
+    /// See `FocusPullGate.afterReleaseChecks`.
+    private func scheduleAfterReleaseChecks() {
+        cancelAfterReleaseChecks()
+        focusAfterRelease = FocusPullGate.afterReleaseChecks.map { delay in
+            let work = DispatchWorkItem { FocusFilterBridge.refresh() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+            return work
+        }
+    }
+
+    private func cancelAfterReleaseChecks() {
+        focusAfterRelease.forEach { $0.cancel() }
+        focusAfterRelease = []
     }
 
     /// The single entry point for every Focus transition.

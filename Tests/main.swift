@@ -493,44 +493,51 @@ let pace = FocusPullGate.recheckDelay
 
 do {
     var gate = FocusPullGate()
-    t.equal("a first nil while engaged is doubted", gate.pulled(nil, isEngaged: true, at: 0), .recheck)
-    t.equal("and so is a second", gate.pulled(nil, isEngaged: true, at: pace), .recheck)
-    t.equal("the third nil in a row releases", gate.pulled(nil, isEngaged: true, at: pace * 2), .apply(nil))
+    t.equal("a first nil while engaged is doubted", gate.pulled(nil, isHeld: true, at: 0), .recheck)
+    t.equal("and so is a second", gate.pulled(nil, isHeld: true, at: pace), .recheck)
+    t.equal("the third nil in a row releases, and asks to look again later", gate.pulled(nil, isHeld: true, at: pace * 2), .release)
     t.equal("and the count starts over after it", gate.unconfirmedNils, 0)
 }
 
 do {
     // Wake, screen wake and unlock each ask, so one wake is a burst of reads.
     var gate = FocusPullGate()
-    t.equal("the first nil of a burst is doubted", gate.pulled(nil, isEngaged: true, at: 100), .recheck)
-    t.equal("the second in the same second is ignored", gate.pulled(nil, isEngaged: true, at: 100.2), .ignore)
-    t.equal("and so is the third", gate.pulled(nil, isEngaged: true, at: 100.4), .ignore)
+    t.equal("the first nil of a burst is doubted", gate.pulled(nil, isHeld: true, at: 100), .recheck)
+    t.equal("the second in the same second is ignored", gate.pulled(nil, isHeld: true, at: 100.2), .ignore)
+    t.equal("and so is the third", gate.pulled(nil, isHeld: true, at: 100.4), .ignore)
     t.equal("so a burst counts once", gate.unconfirmedNils, 1)
-    t.equal("the re-read it scheduled still counts", gate.pulled(nil, isEngaged: true, at: 100 + pace), .recheck)
-    t.equal("a real reading is never too soon", gate.pulled(.clockOnly, isEngaged: true, at: 100.1 + pace), .apply(.clockOnly))
-    t.equal("and a nil right after it is a fresh doubt", gate.pulled(nil, isEngaged: true, at: 100.2 + pace), .recheck)
+    t.equal("the re-read it scheduled still counts", gate.pulled(nil, isHeld: true, at: 100 + pace), .recheck)
+    t.equal("a real reading is never too soon", gate.pulled(.clockOnly, isHeld: true, at: 100.1 + pace), .apply(.clockOnly))
+    t.equal("and a nil right after it is a fresh doubt", gate.pulled(nil, isHeld: true, at: 100.2 + pace), .recheck)
 }
 
 do {
     var gate = FocusPullGate()
-    _ = gate.pulled(nil, isEngaged: true, at: 0)
-    _ = gate.pulled(nil, isEngaged: true, at: pace)
-    t.equal("a real reading in between is acted on", gate.pulled(.clockOnly, isEngaged: true, at: pace * 2), .apply(.clockOnly))
+    _ = gate.pulled(nil, isHeld: true, at: 0)
+    _ = gate.pulled(nil, isHeld: true, at: pace)
+    t.equal("a real reading in between is acted on", gate.pulled(.clockOnly, isHeld: true, at: pace * 2), .apply(.clockOnly))
     t.equal("and wipes the doubt", gate.unconfirmedNils, 0)
-    t.equal("so the next nil is doubted again from the start", gate.pulled(nil, isEngaged: true, at: pace * 3), .recheck)
+    t.equal("so the next nil is doubted again from the start", gate.pulled(nil, isHeld: true, at: pace * 3), .recheck)
 }
 
 do {
     var gate = FocusPullGate()
-    t.equal("nil while not engaged has nothing to protect, so it applies", gate.pulled(nil, isEngaged: false, at: 0), .apply(nil))
-    t.equal("a mode while not engaged applies at once", gate.pulled(.blind, isEngaged: false, at: 0), .apply(.blind))
+    t.equal("nil while not engaged has nothing to protect, so it applies", gate.pulled(nil, isHeld: false, at: 0), .apply(nil))
+    t.equal("a mode while not engaged applies at once", gate.pulled(.blind, isHeld: false, at: 0), .apply(.blind))
 }
 
 do {
     var gate = FocusPullGate()
-    _ = gate.pulled(nil, isEngaged: true, at: 0)
+    _ = gate.pulled(nil, isHeld: true, at: 0)
     gate.pushed()
     t.equal("a push clears any doubt", gate.unconfirmedNils, 0)
+}
+
+do {
+    t.check("a release is looked at again, more than once",
+            FocusPullGate.afterReleaseChecks.count >= 2, "\(FocusPullGate.afterReleaseChecks)")
+    t.check("and within a minute the first time",
+            (FocusPullGate.afterReleaseChecks.first ?? .infinity) <= 60, "\(FocusPullGate.afterReleaseChecks)")
 }
 
 do {
@@ -548,7 +555,9 @@ do {
         let engaged = Int.random(in: 0..<10) > 0
         let mode = modes.randomElement()!
         if mode == nil && engaged { runStart = runStart ?? now } else { runStart = nil }
-        if case .apply(nil) = gate.pulled(mode, isEngaged: engaged, at: now), engaged {
+        let decision = gate.pulled(mode, isHeld: engaged, at: now)
+        if engaged, mode == nil, decision == .apply(nil) { early += 1 }
+        if decision == .release {
             releases += 1
             let needed = FocusPullGate.minimumSpacing * Double(FocusPullGate.confirmations)
             if now - (runStart ?? now) < needed { early += 1 }

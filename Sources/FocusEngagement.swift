@@ -165,6 +165,14 @@ struct FocusPullGate: Equatable {
     /// still lets go within about 20s.
     static let recheckDelay: TimeInterval = 10
 
+    /// After the poll releases, read again at these offsets. Three nils in
+    /// 20s can still be wrong if the system is slow to settle, and a release
+    /// stops the backstop poll, so without these nothing would look again
+    /// until the next wake or unlock: 11 minutes, once, on 2026-12-17. A
+    /// release that was right costs two reads; one that was wrong is undone
+    /// within a minute.
+    static let afterReleaseChecks: [TimeInterval] = [60, 180]
+
     /// A nil closer than this to the last counted one is the same evidence
     /// twice. A second under `recheckDelay`, so a re-read always counts.
     static let minimumSpacing: TimeInterval = recheckDelay - 1
@@ -172,6 +180,9 @@ struct FocusPullGate: Equatable {
     enum Decision: Equatable {
         /// Act on this reading now.
         case apply(ClockMode?)
+        /// Three spaced nils agreed: release, then read again at
+        /// `afterReleaseChecks` in case they were all wrong.
+        case release
         /// Read again after `recheckDelay` before acting.
         case recheck
         /// Too close to the last nil to count. The re-read it scheduled is
@@ -183,7 +194,10 @@ struct FocusPullGate: Equatable {
     private var lastCounted: TimeInterval = 0
 
     /// `now` is any monotonic clock in seconds.
-    mutating func pulled(_ mode: ClockMode?, isEngaged: Bool, at now: TimeInterval) -> Decision {
+    /// `isHeld` is true while a Focus is engaged or the user has restored the
+    /// bar mid-Focus (`FocusEngagement.needsBackstop`): both are state a wrong
+    /// nil would throw away.
+    mutating func pulled(_ mode: ClockMode?, isHeld isEngaged: Bool, at now: TimeInterval) -> Decision {
         guard mode == nil, isEngaged else {
             unconfirmedNils = 0
             return .apply(mode)
@@ -193,7 +207,7 @@ struct FocusPullGate: Equatable {
         unconfirmedNils += 1
         guard unconfirmedNils > Self.confirmations else { return .recheck }
         unconfirmedNils = 0
-        return .apply(nil)
+        return .release
     }
 
     /// A push from `perform()` is authoritative, so any pending doubt is moot.
