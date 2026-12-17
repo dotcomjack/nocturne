@@ -33,7 +33,7 @@ came back in the middle of the Focus. Now it asks twice more, about 10 seconds
 apart, and lets go only if all three agree. Reads that arrive together, as they
 do when a Mac wakes, count as one. If it does let go that way, it looks again a
 minute later and three minutes later, so a wrong answer that outlasts all three
-reads is undone within a minute instead of at the next wake. The same doubt
+reads is undone at the next of those looks instead of at the next wake. The same doubt
 protects the bar you brought back with Restore in the middle of a Focus.
 
 When macOS tells Nocturne a Focus has ended, it still lets go at once. If a
