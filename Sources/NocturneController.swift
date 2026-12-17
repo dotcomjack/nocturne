@@ -3,6 +3,11 @@ import AppKit
 import Combine
 import ServiceManagement
 import SwiftUI
+import os
+
+/// Follow Focus decisions worth reading back from `log show`. Info level, so
+/// it costs nothing unless someone is looking.
+private let focusLog = Logger(subsystem: "com.dcj.nocturne", category: "focus")
 
 /// Owns Nocturne's state and is the only thing that writes to the system.
 ///
@@ -102,6 +107,10 @@ final class NocturneController: ObservableObject {
     private var isApplyingFocusMode = false
 
     private var focusSweep: Timer?
+
+    /// Doubts a polled "no Focus" while engaged. See `FocusPullGate`.
+    private var focusPullGate = FocusPullGate()
+    private var focusRecheck: DispatchWorkItem?
 
     /// How often the menu bar icon sweeps. See `ShimmerCadence`.
     @AppStorage("shimmerCadence") var shimmerCadence: ShimmerCadence = .occasionally {
@@ -489,6 +498,30 @@ final class NocturneController: ObservableObject {
     /// process that was suspended.
     func recheckFocus() {
         FocusFilterBridge.refresh()
+    }
+
+    /// A reading the poll asked for. Gated, see `FocusPullGate`.
+    func focusFilterPulled(_ newMode: ClockMode?) {
+        focusRecheck?.cancel()
+        focusRecheck = nil
+
+        switch focusPullGate.pulled(newMode, isEngaged: focusEngagement.isEngaged) {
+        case .apply(let mode):
+            focusFilterChanged(to: mode)
+        case .recheck:
+            focusLog.info("Focus read none while engaged, re-reading (\(self.focusPullGate.unconfirmedNils, privacy: .public) of \(FocusPullGate.confirmations, privacy: .public))")
+            let work = DispatchWorkItem { FocusFilterBridge.refresh() }
+            focusRecheck = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + FocusPullGate.recheckDelay, execute: work)
+        }
+    }
+
+    /// A reading macOS pushed through `perform()`. Acted on at once.
+    func focusFilterPushed(_ newMode: ClockMode?) {
+        focusRecheck?.cancel()
+        focusRecheck = nil
+        focusPullGate.pushed()
+        focusFilterChanged(to: newMode)
     }
 
     /// The single entry point for every Focus transition.

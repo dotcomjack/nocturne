@@ -158,12 +158,13 @@ enum FocusFilterBridge {
     static func refresh() {
         Task { @MainActor in
             let live = try? await NocturneFocusFilter.current
-            apply(live?.mode)
+            NocturneController.shared.focusFilterPulled(live?.mode?.clockMode)
         }
     }
 
+    /// The push path: macOS calling `perform()`. Authoritative, so ungated.
     @MainActor
     static func apply(_ mode: FocusFilterMode?) {
-        NocturneController.shared.focusFilterChanged(to: mode?.clockMode)
+        NocturneController.shared.focusFilterPushed(mode?.clockMode)
     }
 }

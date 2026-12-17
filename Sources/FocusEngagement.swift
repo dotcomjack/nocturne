@@ -137,3 +137,52 @@ struct FocusEngagement: Equatable {
         target = nil
     }
 }
+
+/// Confirms a polled "no Focus" before Follow Focus acts on it.
+///
+/// The poll (`FocusFilterBridge.refresh()`) can read nil while a Focus is
+/// still on. Measured 2026-12-17, Do Not Disturb on the whole time: three nil
+/// reads within about 90s of the app bundle being replaced, while linkd
+/// re-indexed it and logged "action NocturneFocusFilter is missing". Each one
+/// released the engagement, which also stopped the poll, so the menu bar stayed
+/// uncovered until something else happened to re-read: 11 minutes, once.
+///
+/// So while engaged, a polled nil is read again `confirmations` times before it
+/// counts. Any non-nil read in between cancels it. The push path, macOS calling
+/// `perform()` as a Focus ends, is not gated: that is the system telling us,
+/// not us asking, and it still releases at once.
+struct FocusPullGate: Equatable {
+
+    /// Re-reads after the first nil, so three nil reads in a row release.
+    static let confirmations = 2
+
+    /// Gap between re-reads. Long enough for an index rebuild to finish, and
+    /// short enough that a Focus that ended with no push (the Mac was asleep)
+    /// still lets go within about 20s.
+    static let recheckDelay: TimeInterval = 10
+
+    enum Decision: Equatable {
+        /// Act on this reading now.
+        case apply(ClockMode?)
+        /// Read again after `recheckDelay` before acting.
+        case recheck
+    }
+
+    private(set) var unconfirmedNils = 0
+
+    mutating func pulled(_ mode: ClockMode?, isEngaged: Bool) -> Decision {
+        guard mode == nil, isEngaged else {
+            unconfirmedNils = 0
+            return .apply(mode)
+        }
+        unconfirmedNils += 1
+        guard unconfirmedNils > Self.confirmations else { return .recheck }
+        unconfirmedNils = 0
+        return .apply(nil)
+    }
+
+    /// A push from `perform()` is authoritative, so any pending doubt is moot.
+    mutating func pushed() {
+        unconfirmedNils = 0
+    }
+}

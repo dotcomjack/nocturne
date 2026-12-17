@@ -485,6 +485,67 @@ do {
 // Pure arithmetic on two rects, pulled out of the locator so it can be checked
 // without a window server. The numbers are the ones measured on macOS 26.6.2.
 
+// MARK: - Pull gate
+//
+// A polled nil while engaged has to survive two re-reads before it releases.
+// Measured 2026-12-17: the poll read nil three times with Do Not Disturb on,
+// each shortly after the bundle was replaced, and each one ended the Focus.
+
+print("== pull gate ==")
+
+do {
+    var gate = FocusPullGate()
+    t.equal("a first nil while engaged is doubted", gate.pulled(nil, isEngaged: true), .recheck)
+    t.equal("and so is a second", gate.pulled(nil, isEngaged: true), .recheck)
+    t.equal("the third nil in a row releases", gate.pulled(nil, isEngaged: true), .apply(nil))
+    t.equal("and the count starts over after it", gate.unconfirmedNils, 0)
+}
+
+do {
+    var gate = FocusPullGate()
+    _ = gate.pulled(nil, isEngaged: true)
+    _ = gate.pulled(nil, isEngaged: true)
+    t.equal("a real reading in between is acted on", gate.pulled(.clockOnly, isEngaged: true), .apply(.clockOnly))
+    t.equal("and wipes the doubt", gate.unconfirmedNils, 0)
+    t.equal("so the next nil is doubted again from the start", gate.pulled(nil, isEngaged: true), .recheck)
+}
+
+do {
+    var gate = FocusPullGate()
+    t.equal("nil while not engaged has nothing to protect, so it applies", gate.pulled(nil, isEngaged: false), .apply(nil))
+    t.equal("a mode while not engaged applies at once", gate.pulled(.blind, isEngaged: false), .apply(.blind))
+}
+
+do {
+    var gate = FocusPullGate()
+    _ = gate.pulled(nil, isEngaged: true)
+    gate.pushed()
+    t.equal("a push clears any doubt", gate.unconfirmedNils, 0)
+}
+
+do {
+    // Whatever the interleaving, a release from the poll only ever follows
+    // three nil reads in a row while engaged.
+    var gate = FocusPullGate()
+    var streak = 0
+    var early = 0
+    var releases = 0
+    let modes: [ClockMode?] = [nil, nil, nil, .clockOnly, .blind, .off]
+    for _ in 0..<50_000 {
+        let engaged = Bool.random()
+        if Int.random(in: 0..<10) == 0 { gate.pushed(); streak = 0; continue }
+        let mode = modes.randomElement()!
+        streak = (mode == nil && engaged) ? streak + 1 : 0
+        if case .apply(nil) = gate.pulled(mode, isEngaged: engaged), engaged {
+            releases += 1
+            if streak < FocusPullGate.confirmations + 1 { early += 1 }
+            streak = 0
+        }
+    }
+    t.check("the fuzz released at all", releases > 100, "only \(releases)")
+    t.equal("50,000 random reads never release on fewer than three nils", early, 0)
+}
+
 print("== geometry ==")
 
 do {
